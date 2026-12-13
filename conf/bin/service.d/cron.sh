@@ -7,4 +7,5 @@ source /opt/docker/bin/config.sh
 
 includeScriptDir "/opt/docker/bin/service.d/cron.d/"
 
-exec /usr/sbin/crond -f $SERVICE_CRON_OPTS
+# -m off: no MTA in the image, do not try to mail job output
+exec /usr/sbin/crond -f -m off $SERVICE_CRON_OPTS
