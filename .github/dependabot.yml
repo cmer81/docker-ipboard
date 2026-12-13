@@ -14,3 +14,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The PHP version follows what Invision Community supports: it is bumped
+      # manually once a new PHP release is listed as compatible. Patch releases
+      # (8.5.x) are picked up by the daily rebuild anyway.
+      - dependency-name: php
+        update-types: [ "version-update:semver-major", "version-update:semver-minor" ]
