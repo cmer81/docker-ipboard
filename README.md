@@ -1,20 +1,116 @@
-# Docker Nginx Image for Invision Community Ipboard
+<div align="center">
 
-![Ipboard](https://dne4i5cb88590.cloudfront.net/invisionpower-com/monthly_2019_09/og.jpg.5e6c57e8dfa140ce4ac18f1e757d3b45.jpg)
+# Invision Community Docker image
 
-This container image includes PHP 8.5 and [Nginx](https://www.nginx.com/) for Invision Community.
+[![Build](https://github.com/cmer81/docker-ipboard/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/cmer81/docker-ipboard/actions/workflows/docker-publish.yml)
+[![Docker Pulls](https://img.shields.io/docker/pulls/cmer81/ipboard)](https://hub.docker.com/r/cmer81/ipboard)
+[![Image Size](https://img.shields.io/docker/image-size/cmer81/ipboard/latest)](https://hub.docker.com/r/cmer81/ipboard)
+![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777bb4?logo=php&logoColor=white)
 
-## Description
+A production-ready Nginx + PHP-FPM 8.5 image for running [Invision Community](https://invisioncommunity.com/) (IPS / IP.Board), rebuilt and scanned every day.
 
-PHP 8.5 is available as a container and serves as a base platform for building and running various PHP 8.5 applications and frameworks.
+[Features](#features) • [Getting started](#getting-started) • [Tags](#image-tags) • [Configuration](#configuration) • [Customization](#customization)
 
-Ipboard Invision Community is not included in the container. For more information and to download files, visit the [Invision Community website](https://invisioncommunity.com/).
+</div>
 
-## Usage
+> [!IMPORTANT]
+> Invision Community itself is **not** included: it is commercial software. Download it from your [Invision Community client area](https://invisioncommunity.com/) and mount it into the container. This project is not affiliated with Invision Power Services.
 
-### Image Tags
+## Features
 
-The image is rebuilt every day from a fresh base image so that PHP and Alpine security fixes are picked up, and it is scanned with [Trivy](https://trivy.dev/) before being published.
+- **PHP 8.5 on Alpine**, based on the official `php:8.5-fpm-alpine` image, with Nginx and PHP-FPM managed by Supervisor.
+- **Everything Invision Community needs**: `gd` (JPEG, WebP, FreeType), `imagick`, `intl`, `mysqli`, `pdo_mysql`, `zip`, `exif`, `bcmath`, `soap`, `imap`, `apcu`, `redis`, the ionCube Loader and more.
+- **Daily rebuilds** from a fresh base image so PHP and Alpine security fixes land automatically.
+- **Vulnerability gate**: every image is scanned with [Trivy](https://trivy.dev/) and never published with a fixable critical CVE.
+- **Configured with environment variables**: PHP settings, PHP-FPM pool sizing and Nginx vhost, no rebuild needed.
+- **HTTPS out of the box** with a unique self-signed certificate per container, or your own.
+- **Cloudflare-aware**: the real visitor IP is restored from `CF-Connecting-IP`.
+- **Hardened PHP**: shell execution functions are disabled and `expose_php` is off.
+
+## Getting started
+
+### Prerequisites
+
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose
+- The Invision Community files, extracted in a local folder (here `./ips`)
+- A MySQL 8 or MariaDB database (the example below starts one)
+
+### Run with Docker Compose
+
+Create a `compose.yaml` file:
+
+```yaml
+services:
+  ipboard:
+    image: cmer81/ipboard:8.5
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WEB_ALIAS_DOMAIN: forum.example.com
+      PHP_DATE_TIMEZONE: Europe/Paris
+    volumes:
+      - ./ips:/app
+    depends_on:
+      - db
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ipboard
+      MARIADB_USER: ipboard
+      MARIADB_PASSWORD: change-me
+      MARIADB_ROOT_PASSWORD: change-me-too
+    volumes:
+      - db:/var/lib/mysql
+
+volumes:
+  db:
+```
+
+Then start the stack:
+
+```bash
+docker compose up -d
+```
+
+Open `http://localhost` and follow the Invision Community installer. When asked for the database, use `db` as the host and the credentials above.
+
+> [!TIP]
+> The files in `/app` must be writable by the `application` user (UID/GID `1000`). If the installer reports permission errors, run `chown -R 1000:1000 ./ips` on the host.
+
+### Run with `docker run`
+
+```bash
+docker run -d --name ipboard \
+  -p 80:80 -p 443:443 \
+  -v "$PWD/ips":/app \
+  -e WEB_ALIAS_DOMAIN=forum.example.com \
+  cmer81/ipboard:8.5
+```
+
+### Set up the Invision Community task
+
+Invision Community needs a cron job to run its background tasks, and `crond` is already running in the container: every file found in `/opt/docker/etc/cron` is installed in `/etc/cron.d` at startup. Create a crontab file (here `ipboard.cron`) with the command shown in **AdminCP → System → Advanced Configuration → Tasks**, preceded by the user to run it as:
+
+```cron
+* * * * * application php -d memory_limit=-1 -d max_execution_time=0 /app/applications/core/interface/task/task.php <your-task-key>
+```
+
+Then mount it into the container:
+
+```yaml
+    volumes:
+      - ./ips:/app
+      - ./ipboard.cron:/opt/docker/etc/cron/ipboard:ro
+```
+
+> [!TIP]
+> You can also add a job from a derived image with `RUN docker-cronjob '* * * * * application <command>'`.
+
+## Image tags
+
+Images are published on [Docker Hub](https://hub.docker.com/r/cmer81/ipboard) for `linux/amd64`.
 
 | Tag | Description |
 |-----|-------------|
@@ -23,136 +119,108 @@ The image is rebuilt every day from a fresh base image so that PHP and Alpine se
 | `8.5.x` (e.g. `8.5.13`) | Latest build for a given PHP patch version |
 | `8.5-YYYYMMDD` (e.g. `8.5-20261213`) | Daily build, immutable, useful to pin or roll back |
 
-### Basic Usage
-
-Example with local storage:
-
-```bash
-docker run -d --name ipboard -v "{your-ipboard-installation-files}":/app -e WEB_ALIAS_DOMAIN=mydomain.com cmer81/ipboard:latest
-```
-
-### Database Configuration
-
-By default, this container does not contain the database for Ipboard. You need to use either an existing database or a database container.
-
-The Ipboard setup wizard (which should appear on first run) allows connecting to an existing MySQL/MariaDB. You can also link a database container, e.g., `--link my-mysql:mysql`, and then use `mysql` as the database host during setup.
-
-### Persistent Data
-
-Ipboard installation and data beyond the database (file uploads, etc.) are stored in the [unnamed docker volume](https://docs.docker.com/engine/tutorials/dockervolumes/#adding-a-data-volume) at `/app`. 
-
-To make data persistent and enable backups, use a named docker volume or mount a host folder:
-
-Ipboard volume:
-```console
-docker run -d \
-    -p 443:443 -p 80:80 \
-    -v ipboard_html:/app \
-    cmer81/ipboard:latest
-```
-
-Database volume:
-```console
-docker run -d \
-    -v db:/var/lib/mysql \
-    mariadb
-```
-
-## Custom Build
-
-Build your custom image:
-
-```bash
-docker build --pull -t "ipboard" .
-```
-
-### Accessing the Application
-
-```bash
-curl 127.0.0.1
-```
+> [!NOTE]
+> `latest`, `8.5` and `8.5.x` move with each daily rebuild. Pin an `8.5-YYYYMMDD` tag if you need a reproducible deployment.
 
 ## Configuration
 
-### Environment Variables
+### Web server
 
-#### PHP Modules
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `WEB_ALIAS_DOMAIN` | Nginx `server_name`, space separated. The first domain is used for the self-signed certificate | `*.vm` |
+| `WEB_DOCUMENT_ROOT` | Document root | `/app` |
+| `WEB_DOCUMENT_INDEX` | Index document | `index.php` |
+| `WEB_PHP_SOCKET` | PHP-FPM address | `127.0.0.1:9000` |
+| `WEB_PHP_TIMEOUT` | Nginx FastCGI read timeout, in seconds | `600` |
+| `SERVICE_NGINX_CLIENT_MAX_BODY_SIZE` | Nginx `client_max_body_size` | `50m` |
+| `SERVICE_NGINX_OPTS` | Extra Nginx command-line arguments | *empty* |
+| `SERVICE_PHPFPM_OPTS` | Extra PHP-FPM command-line arguments | *empty* |
 
-Deactivate unwanted PHP modules using the `PHP_DISMOD` environment variable:
+### PHP
 
-```bash
-PHP_DISMOD=ioncube,redis
-```
-
-#### PHP.ini Variables
-
-Set PHP configuration dynamically using environment variables:
-
-| Environment Variable | Description | Default |
-|---------------------|-------------|---------|
-| `php.{setting-key}` | Sets the `{setting-key}` as PHP setting | |
-| `PHP_DATE_TIMEZONE` | `date.timezone` | `UTC` |
-| `PHP_DISPLAY_ERRORS` | `display_errors` | `0` |
+| Variable | PHP setting | Default |
+|----------|-------------|---------|
+| `PHP_DATE_TIMEZONE` | `date.timezone` | `Europe/Paris` |
 | `PHP_MEMORY_LIMIT` | `memory_limit` | `512M` |
 | `PHP_MAX_EXECUTION_TIME` | `max_execution_time` | `300` |
 | `PHP_POST_MAX_SIZE` | `post_max_size` | `50M` |
 | `PHP_UPLOAD_MAX_FILESIZE` | `upload_max_filesize` | `50M` |
-| `PHP_OPCACHE_MEMORY_CONSUMPTION` | `opcache.memory_consumption` | `256` |
-| `PHP_OPCACHE_MAX_ACCELERATED_FILES` | `opcache.max_accelerated_files` | `7963` |
-| `PHP_OPCACHE_VALIDATE_TIMESTAMPS` | `opcache.validate_timestamps` | `default` |
-| `PHP_OPCACHE_REVALIDATE_FREQ` | `opcache.revalidate_freq` | `default` |
-| `PHP_OPCACHE_INTERNED_STRINGS_BUFFER` | `opcache.interned_strings_buffer` | `16` |
+| `PHP_DISPLAY_ERRORS` | `display_errors` | `0` |
+| `PHP_OPCACHE_MEMORY_CONSUMPTION` | `opcache.memory_consumption` | `128` |
+| `PHP_OPCACHE_MAX_ACCELERATED_FILES` | `opcache.max_accelerated_files` | `10000` |
+| `PHP_OPCACHE_INTERNED_STRINGS_BUFFER` | `opcache.interned_strings_buffer` | `32` |
+| `PHP_OPCACHE_VALIDATE_TIMESTAMPS` | `opcache.validate_timestamps` | PHP default |
+| `PHP_OPCACHE_REVALIDATE_FREQ` | `opcache.revalidate_freq` | PHP default |
+| `PHP_SENDMAIL_PATH` | `sendmail_path` | PHP default |
+| `PHP_DISMOD` | Comma-separated list of extensions to disable, e.g. `redis,amqp` | *empty* |
+| `php.<key>` | Any other PHP setting, e.g. `php.max_input_vars=10000` | |
 
-#### PHP FPM Variables
+> [!TIP]
+> When you raise `PHP_UPLOAD_MAX_FILESIZE` to allow large attachments, raise `PHP_POST_MAX_SIZE` and `SERVICE_NGINX_CLIENT_MAX_BODY_SIZE` too.
 
-Configure PHP-FPM settings dynamically:
+### PHP-FPM
 
-| Environment Variable | Description | Default |
-|---------------------|-------------|---------|
-| `fpm.global.{setting-key}` | Sets global master process settings | |
-| `fpm.pool.{setting-key}` | Sets pool settings | |
-| `FPM_PROCESS_MAX` | `process.max` | distribution default |
-| `FPM_PM_MAX_CHILDREN` | `pm.max_children` | distribution default |
-| `FPM_PM_START_SERVERS` | `pm.start_servers` | distribution default |
-| `FPM_PM_MIN_SPARE_SERVERS` | `pm.min_spare_servers` | distribution default |
-| `FPM_PM_MAX_SPARE_SERVERS` | `pm.max_spare_servers` | distribution default |
-| `FPM_PROCESS_IDLE_TIMEOUT` | `pm.process_idle_timeout` | distribution default |
-| `FPM_MAX_REQUESTS` | `pm.max_requests` | distribution default |
-| `FPM_REQUEST_TERMINATE_TIMEOUT` | `request_terminate_timeout` | distribution default |
-| `FPM_RLIMIT_FILES` | `rlimit_files` | distribution default |
-| `FPM_RLIMIT_CORE` | `rlimit_core` | distribution default |
+The pool runs as the `application` user with `pm = dynamic`.
 
-#### Web Environment Variables
+| Variable | FPM setting | Default |
+|----------|-------------|---------|
+| `FPM_PM_MAX_CHILDREN` | `pm.max_children` | `5` |
+| `FPM_PM_START_SERVERS` | `pm.start_servers` | `2` |
+| `FPM_PM_MIN_SPARE_SERVERS` | `pm.min_spare_servers` | `2` |
+| `FPM_PM_MAX_SPARE_SERVERS` | `pm.max_spare_servers` | `5` |
+| `FPM_MAX_REQUESTS` | `pm.max_requests` | `500` |
+| `FPM_PROCESS_IDLE_TIMEOUT` | `pm.process_idle_timeout` | PHP default |
+| `FPM_REQUEST_TERMINATE_TIMEOUT` | `request_terminate_timeout` | PHP default |
+| `FPM_RLIMIT_FILES` | `rlimit_files` | PHP default |
+| `FPM_RLIMIT_CORE` | `rlimit_core` | PHP default |
+| `FPM_PROCESS_MAX` | `process.max` (global) | PHP default |
+| `fpm.pool.<key>` | Any other pool setting | |
+| `fpm.global.<key>` | Any other global setting | |
 
-| Environment Variable | Description | Default |
-|---------------------|-------------|---------|
-| `WEB_DOCUMENT_ROOT` | Document root for webserver | `/app` |
-| `WEB_DOCUMENT_INDEX` | Index document | `index.php` |
-| `WEB_ALIAS_DOMAIN` | Domain aliases | `*.vm` |
-| `WEB_PHP_SOCKET` | PHP-FPM socket address | `127.0.0.1:9000` |
-| `SERVICE_PHPFPM_OPTS` | PHP-FPM command arguments | *empty* |
-| `WEB_PHP_TIMEOUT` | Webserver PHP request | `600` |
-| `SERVICE_NGINX_OPTS` | Nginx command arguments | *empty* |
-| `SERVICE_NGINX_CLIENT_MAX_BODY_SIZE` | Nginx `client_max_body_size` | `50m` |
+> [!WARNING]
+> The default of 5 PHP workers suits a small community. For a busy forum, increase `FPM_PM_MAX_CHILDREN` (and the spare server settings) according to the memory available.
 
-## Filesystem Layout
+### HTTPS
 
-### Directories
+On first start, each container generates its own self-signed certificate in `/opt/docker/etc/nginx/ssl`. To use a real certificate, mount both files:
 
-| Directory | Description |
-|----------|-------------|
-| `/opt/docker/etc/nginx` | Nginx configuration |
-| `/opt/docker/etc/nginx/ssl` | TLS certificate (`server.crt`) and key (`server.key`) for the HTTPS vhost. A unique self-signed pair is generated on first start if none is present; mount your own files here to use a real certificate |
+```yaml
+    volumes:
+      - ./certs/fullchain.pem:/opt/docker/etc/nginx/ssl/server.crt:ro
+      - ./certs/privkey.pem:/opt/docker/etc/nginx/ssl/server.key:ro
+```
 
-### Configuration Files
+You can also terminate TLS in a reverse proxy (Traefik, Caddy, Cloudflare...) and only expose port `80`.
 
-| File | Description |
+> [!NOTE]
+> The real client IP is read from the `CF-Connecting-IP` header for requests coming from Cloudflare ranges and from `10.0.0.0/8`.
+
+### PHP security
+
+`exec`, `system`, `passthru`, `pcntl_exec`, `popen`, `proc_open` and `shell_exec` are disabled. Invision Community does not need them. To change this list, mount your own `/opt/docker/etc/php/php.ini`: it is loaded after the `php.<key>` variables, so it cannot be overridden by them.
+
+## Customization
+
+### Configuration files
+
+Mount your own files over the defaults to go further than environment variables allow:
+
+| Path | Description |
 |------|-------------|
-| `/opt/docker/etc/nginx/main.conf` | Main include file (will include `global.conf`, `php.conf` and `vhost.conf`) |
-| `/opt/docker/etc/nginx/global.conf` | Global Nginx configuration options |
-| `/opt/docker/etc/nginx/php.conf` | PHP configuration (connection to FPM) |
-| `/opt/docker/etc/nginx/vhost.common.conf` | Vhost common stuff (placeholder) |
-| `/opt/docker/etc/nginx/vhost.conf` | Default vhost |
-| `/opt/docker/etc/nginx/vhost.ssl.conf` | Default SSL configuration for vhost |
-| `/opt/docker/etc/php/fpm/php-fpm.conf` | PHP FPM daemon configuration |
-| `/opt/docker/etc/php/fpm/pool.d/application.conf` | PHP FPM pool configuration |
+| `/opt/docker/etc/nginx/vhost.conf` | Default HTTP and HTTPS vhosts |
+| `/opt/docker/etc/nginx/vhost.common.d/*.conf` | Snippets included in every vhost (rewrites, cache headers, PHP...) |
+| `/opt/docker/etc/nginx/vhost.ssl.conf` | TLS settings |
+| `/opt/docker/etc/nginx/global.conf` | Global Nginx options |
+| `/opt/docker/etc/nginx/ssl/` | `server.crt` and `server.key` |
+| `/opt/docker/etc/php/php.ini` | Custom PHP settings, loaded last |
+| `/opt/docker/etc/php/fpm/pool.d/application.conf` | PHP-FPM pool |
+| `/opt/docker/etc/cron/` | Crontab files (with a user column) installed in `/etc/cron.d` at startup |
+
+### Build the image
+
+```bash
+git clone https://github.com/cmer81/docker-ipboard.git
+cd docker-ipboard
+docker build --pull -t ipboard .
+```
