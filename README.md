@@ -2,11 +2,11 @@
 
 ![Ipboard](https://dne4i5cb88590.cloudfront.net/invisionpower-com/monthly_2019_09/og.jpg.5e6c57e8dfa140ce4ac18f1e757d3b45.jpg)
 
-This container image includes PHP 8.2 and [Nginx](https://www.nginx.com/) for Invision Community.
+This container image includes PHP 8.5 and [Nginx](https://www.nginx.com/) for Invision Community.
 
 ## Description
 
-PHP 8.2 is available as a container and serves as a base platform for building and running various PHP 8.2 applications and frameworks.
+PHP 8.5 is available as a container and serves as a base platform for building and running various PHP 8.5 applications and frameworks.
 
 Ipboard Invision Community is not included in the container. For more information and to download files, visit the [Invision Community website](https://invisioncommunity.com/).
 
