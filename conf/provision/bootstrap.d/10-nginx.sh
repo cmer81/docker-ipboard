@@ -32,7 +32,9 @@ mkdir -p /var/lib/nginx/logs
 ln -sf /var/lib/nginx/logs/access.log /docker.stdout
 ln -sf /var/lib/nginx/logs/error.log /docker.stderr
 
-# Fix rights of ssl files
+# Fix rights of ssl files (the certificate itself is generated at container start,
+# see provision/entrypoint.d/15-nginx-ssl.sh)
+mkdir -p /opt/docker/etc/nginx/ssl
 chown -R root:root /opt/docker/etc/nginx/ssl
 find /opt/docker/etc/nginx/ssl -type d -exec chmod 750 {} \;
 find /opt/docker/etc/nginx/ssl -type f -exec chmod 640 {} \;

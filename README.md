@@ -142,7 +142,7 @@ Configure PHP-FPM settings dynamically:
 | Directory | Description |
 |----------|-------------|
 | `/opt/docker/etc/nginx` | Nginx configuration |
-| `/opt/docker/etc/nginx/ssl` | Nginx SSL configuration with example server.crt, server.csr, server.key |
+| `/opt/docker/etc/nginx/ssl` | TLS certificate (`server.crt`) and key (`server.key`) for the HTTPS vhost. A unique self-signed pair is generated on first start if none is present; mount your own files here to use a real certificate |
 
 ### Configuration Files
 

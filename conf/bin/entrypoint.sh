@@ -9,13 +9,15 @@ set -o errtrace  # trace ERR through 'time command' and other functions
 set -o nounset   ## set -u : exit the script if you try to use an uninitialised variable
 set -o errexit   ## set -e : exit the script if any statement returns a non-true return value
 
-# auto elevate privileges (if container is not started as root)
+# The container must start as root: provisioning needs it, and services drop their
+# privileges themselves (nginx workers run as nginx, PHP-FPM pools as $APPLICATION_USER).
+# gosu is no longer setuid, so a container started as another user cannot silently
+# escalate back to root.
 if [[ "$UID" -ne 0 ]]; then
-    export CONTAINER_UID="$UID"
-    exec gosu root "$0" "$@"
+    echo "ERROR: this image must be started as root (current UID: $UID)." >&2
+    echo "       Do not set --user / runAsUser: services already run as unprivileged users." >&2
+    exit 1
 fi
-# remove suid bit on gosu
-chmod -s /sbin/gosu
 
 trap 'echo sigterm ; exit' SIGTERM
 trap 'echo sigkill ; exit' SIGKILL

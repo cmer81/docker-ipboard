@@ -1,3 +1,26 @@
+# Go tools used by the provisioning scripts, rebuilt from source with the latest Go
+# release: the binaries shipped in webdevops/toolbox are built with an outdated Go
+# toolchain (gosu 1.10 / go1.7, go-replace with a vulnerable stdlib).
+FROM golang:alpine AS tools
+
+ARG GOSU_VERSION=1.20
+ARG GO_REPLACE_VERSION=27.9.0
+
+ENV CGO_ENABLED=0
+
+RUN set -eux \
+    && apk add --no-cache git \
+    && git clone --quiet --depth 1 --branch "${GOSU_VERSION}" https://github.com/tianon/gosu.git /src/gosu \
+    && cd /src/gosu \
+    && go build -trimpath -ldflags '-d -w' -o /out/gosu . \
+    && git clone --quiet --depth 1 --branch "${GO_REPLACE_VERSION}" https://github.com/webdevops/go-replace.git /src/go-replace \
+    && cd /src/go-replace \
+    && go build -trimpath \
+        -ldflags "-X main.gitTag=${GO_REPLACE_VERSION} -X main.gitCommit=$(git rev-parse --short HEAD) -s -w" \
+        -o /out/go-replace . \
+    && /out/gosu --version \
+    && /out/go-replace --version
+
 FROM php:8.5-fpm-alpine
 
 ENV WEB_DOCUMENT_ROOT=/app \
@@ -18,9 +41,11 @@ ENV DOCKER_CONF_HOME=/opt/docker/ \
     LOG_STDOUT="" \
     LOG_STDERR=""
 
-# Baselayout copy (from staged image)
-COPY --from=webdevops/toolbox /baselayout/sbin/* /sbin/
+# Baselayout copy (from staged image): helper scripts from webdevops/toolbox,
+# Go binaries from the tools stage above
 COPY --from=webdevops/toolbox /baselayout/usr/local/bin/* /usr/local/bin/
+COPY --from=tools /out/gosu /sbin/gosu
+COPY --from=tools /out/go-replace /usr/local/bin/go-replace
 
 COPY conf/ /opt/docker/
 
@@ -44,7 +69,6 @@ RUN set -x \
     && chmod +x /opt/docker/bin/* \
     && apk-install \
     && apk add nginx \
-    && chmod +s /sbin/gosu \
     && generate-dockerimage-info
     
 
@@ -58,8 +82,7 @@ RUN set -x \
         vim \
         sed \
         tzdata \
-        busybox-suid \
-    && chmod +s /sbin/gosu
+        busybox-suid
     
 
 RUN set -x \
