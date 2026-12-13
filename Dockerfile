@@ -21,7 +21,7 @@ RUN set -eux \
     && /out/gosu --version \
     && /out/go-replace --version
 
-FROM php:8.5-fpm-alpine
+FROM php:8.6-fpm-alpine
 
 ENV WEB_DOCUMENT_ROOT=/app \
     WEB_DOCUMENT_INDEX=index.php \
