@@ -101,6 +101,7 @@ jobs:
           skip-setup-trivy: true
 
       - name: Extract Docker metadata
+        if: env.PUBLISH == 'true'
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
