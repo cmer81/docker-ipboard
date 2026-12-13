@@ -29,7 +29,8 @@ env:
   # Daily and manual builds ignore the layer cache, otherwise the `apk upgrade`
   # layer would be reused and Alpine security fixes would never reach the image.
   FULL_REBUILD: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-  PUBLISH: ${{ github.event_name != 'pull_request' }}
+  # Only master and v* tags are published (a manual run on another branch only builds and scans)
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v')) }}
 
 jobs:
   build:
