@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # GitHub Actions used by the workflows (pinned by commit SHA)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: [ "*" ]
+
+  # Base image of the Dockerfile (php:X.Y-fpm-alpine)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

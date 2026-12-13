@@ -12,6 +12,17 @@ Ipboard Invision Community is not included in the container. For more informatio
 
 ## Usage
 
+### Image Tags
+
+The image is rebuilt every day from a fresh base image so that PHP and Alpine security fixes are picked up, and it is scanned with [Trivy](https://trivy.dev/) before being published.
+
+| Tag | Description |
+|-----|-------------|
+| `latest` | Latest build |
+| `8.5` | Latest build for PHP 8.5 |
+| `8.5.x` (e.g. `8.5.13`) | Latest build for a given PHP patch version |
+| `8.5-YYYYMMDD` (e.g. `8.5-20261213`) | Daily build, immutable, useful to pin or roll back |
+
 ### Basic Usage
 
 Example with local storage:
