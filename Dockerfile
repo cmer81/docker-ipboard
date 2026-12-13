@@ -1,4 +1,4 @@
-FROM php:8.2-fpm-alpine
+FROM php:8.5-fpm-alpine
 
 ENV WEB_DOCUMENT_ROOT=/app \
     WEB_DOCUMENT_INDEX=index.php \
@@ -26,8 +26,6 @@ COPY conf/ /opt/docker/
 
 RUN set -x \
     # Init bootstrap
-    # Add community
-    && echo https://dl-4.alpinelinux.org/alpine/v3.20/community/ >> /etc/apk/repositories \
     # System update
     && /usr/local/bin/apk-upgrade \
     # Install base stuff
@@ -122,7 +120,6 @@ RUN set -x \
         icu-dev \
         postgresql-dev \
         libxml2-dev \
-        ldb-dev \
         pcre-dev \
         libxslt-dev \
         libzip-dev \
@@ -131,30 +128,23 @@ RUN set -x \
     # Install extensions
     && PKG_CONFIG_PATH=/usr/local docker-php-ext-configure intl \
     && docker-php-ext-configure gd --with-jpeg --with-freetype --with-webp \
-    && git clone --branch master --depth 1 https://github.com/Imagick/imagick.git /usr/src/php/ext/imagick \
-    && git clone --branch latest --depth 1 https://github.com/php-amqp/php-amqp.git /usr/src/php/ext/amqp \
-    && cd /usr/src/php/ext/amqp && git submodule update --init \
     && docker-php-ext-configure ldap \
-    && PHP_OPENSSL=yes docker-php-ext-configure imap --with-kerberos --with-imap-ssl \
     && docker-php-ext-install \
         bcmath \
         bz2 \
         calendar \
         exif \
         ffi \
-        imagick \
-        amqp \
         intl \
         gettext \
         ldap \
         mysqli \
-        imap \
         pcntl \
         pdo_mysql \
         pdo_pgsql \
         pgsql \
         soap \
-        sockets \        
+        sockets \
         sysvmsg \
         sysvsem \
         sysvshm \
@@ -162,16 +152,20 @@ RUN set -x \
         xsl \
         zip \
         gd \
-        gettext \
-        opcache \
     # Install extensions
     && pecl install apcu \
     && pecl install yaml \
     && pecl install redis \
+    && pecl install amqp \
+    && pecl install imagick \
+    # IMAP was unbundled from PHP core in 8.4, install it from PECL
+    && printf "/usr\nyes\n" | PHP_OPENSSL=yes pecl install imap \
     && docker-php-ext-enable \
         apcu \
         yaml \
         redis \
+        amqp \
+        imap \
         imagick \
     # Uninstall dev and header packages
     && apk del -f --purge \
@@ -195,7 +189,6 @@ RUN set -x \
         icu-dev \
         postgresql-dev \
         libxml2-dev \
-        ldb-dev \
         pcre-dev \
         libxslt-dev \
         libzip-dev \

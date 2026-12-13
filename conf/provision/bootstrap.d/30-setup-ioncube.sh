@@ -2,7 +2,11 @@
 
 echo "Installing ionCube loader"
 
-DOWNLOAD_URL="http://downloads3.ioncube.com/loader_downloads/ioncube_loaders_lin_x86-64.tar.gz"
+case "$(uname -m)" in
+    aarch64|arm64) IONCUBE_ARCH="aarch64" ;;
+    *)             IONCUBE_ARCH="x86-64" ;;
+esac
+DOWNLOAD_URL="https://downloads.ioncube.com/loader_downloads/ioncube_loaders_lin_${IONCUBE_ARCH}.tar.gz"
 TMP_FILE="/tmp/ioncube_loaders.tar.gz"
 
 echo "Downloading ..."
